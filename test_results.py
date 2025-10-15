@@ -51,7 +51,7 @@ def parse_shadow_logs(node_count: int) -> Dict[int, int]:
     return received_counts
 
 def test_message_delivery(node_count: int) -> bool:
-    """Test that all nodes received the single published message."""
+    """Test that all nodes received messages from all publishers."""
     print(f"Shadow GossipSub Simulation Test Results")
     print("=" * 60)
 
@@ -59,9 +59,9 @@ def test_message_delivery(node_count: int) -> bool:
 
     all_passed = True
     total_received = 0
-    expected_messages = 1  # Always 1 message per simulation
+    expected_messages = node_count  # Each node publishes, so expect N messages per node
 
-    print(f"\nMessage Delivery (Expected: {expected_messages} message per node)")
+    print(f"\nMessage Delivery (Expected: {expected_messages} messages per node)")
     print("-" * 60)
 
     for node_id in range(node_count):
@@ -74,19 +74,18 @@ def test_message_delivery(node_count: int) -> bool:
             status = "✗ FAIL"
             all_passed = False
 
-        role = " [publisher]" if node_id == 0 else ""
-        print(f"Node {node_id:2d}{role:12s}: {received}/{expected_messages} messages {status}")
+        print(f"Node {node_id:2d}: {received}/{expected_messages} messages {status}")
 
     print("-" * 60)
     print(f"Total messages received: {total_received}/{node_count * expected_messages}")
 
     print()
     if all_passed:
-        print("✓ ALL TESTS PASSED: All nodes received the message")
+        print("✓ ALL TESTS PASSED: All nodes received all messages")
         return True
     else:
         failed_nodes = [i for i in range(node_count) if received_counts.get(i, 0) != expected_messages]
-        print(f"✗ TEST FAILED: {len(failed_nodes)} node(s) failed to receive the message")
+        print(f"✗ TEST FAILED: {len(failed_nodes)} node(s) failed to receive all messages")
         print(f"Failed nodes: {failed_nodes}")
         return False
 

@@ -19,7 +19,7 @@ This is a GossipSub simulation framework for testing Ethereum attestation propag
   - **main.go**: Simulation entry point using go-libp2p-pubsub
   - Implements Ethereum consensus-specs GossipSub parameters
   - Uses deterministic peer IDs for reproducibility
-  - Publishes one message per simulation (node 0 only)
+  - All nodes publish one message each (N nodes → N messages total)
 
 - **network_graph.py**: Shadow configuration generator
   - Generates realistic network graphs with global latencies
@@ -99,13 +99,13 @@ shadow shadow-gossipsub.yaml
    - Each node loads topology and creates libp2p host
    - Deterministic peer IDs (seed-based key generation)
    - All nodes start synchronized at 2000/01/01 00:02:00
-   - Node 0 publishes one message after network stabilization
-   - All nodes receive and log the message
+   - Every node publishes one message after network stabilization
+   - All nodes receive and log all messages (N messages for N nodes)
    - GossipSub manages mesh independently from topology connections
 
 4. **Result Validation**
    - test_results.py parses Shadow logs
-   - Verifies all nodes received the message
+   - Verifies all nodes received all N messages
    - Reports pass/fail for each node
 
 ## GossipSub Parameters
@@ -165,11 +165,12 @@ This ensures reproducible simulations across runs.
 - **GossipSub mesh**: Managed by GossipSub protocol, subset of topology connections
 - GossipSub uses topology connections to build and maintain its mesh overlay
 
-### Single Message Per Simulation
-Each simulation publishes exactly one message (from node 0):
-- Simplifies testing and verification
-- Focus on network propagation behavior
-- Easy to validate: all nodes should receive exactly 1 message
+### All-to-All Message Propagation
+Each simulation has all nodes publish one message:
+- Every node publishes exactly one message
+- Each node should receive N messages (one from each node)
+- Tests complete network propagation and GossipSub mesh
+- Easy to validate: all nodes should receive exactly N messages
 
 ## CI/CD Testing
 

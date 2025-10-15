@@ -135,8 +135,8 @@ The simulation uses Ethereum consensus-specs parameters for realistic behavior:
 
 ## Simulation Parameters
 
-- **Node Count**: Number of participating nodes
-- **Message Size**: Size of the message in bytes (one message per simulation)
+- **Node Count**: Number of participating nodes (each node publishes one message)
+- **Message Size**: Size of each message in bytes
 - **Topology**: Network connection graph
 - **Log Level**: debug, info, warn, error
 
@@ -211,8 +211,8 @@ make clean
    - Each node runs as a separate process in Shadow
    - Nodes use deterministic peer IDs for reproducibility
    - All nodes start synchronized at 2000/01/01 00:02:00
-   - Node 0 publishes one message after network stabilization
-   - All nodes receive and log the message
+   - Every node publishes one message after network stabilization
+   - All nodes receive and log all messages (N messages for N nodes)
 
 ### Topology JSON Format
 
@@ -234,14 +234,14 @@ Each node:
 2. Creates libp2p host with deterministic peer ID
 3. Joins GossipSub topic
 4. Connects to peers based on topology (no random connections)
-5. Publishes one message (node 0 only)
-6. Receives and logs all messages
+5. Publishes one message (all nodes publish)
+6. Receives and logs all messages (N messages for N nodes)
 
 **Key Features:**
 - Deterministic peer IDs for reproducibility
 - Shadow-aware timing (synchronized start)
 - Topology-based peering (controlled network structure)
-- Single message propagation per simulation
+- All-to-all message propagation (N nodes → N messages each)
 
 ## License
 

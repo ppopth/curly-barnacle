@@ -207,30 +207,28 @@ func main() {
 		}
 	}()
 
-	// Publish message if this is node 0 (publisher)
-	if *nodeID == 0 {
-		log.Printf("Publishing message")
+	// All nodes publish a message
+	log.Printf("Publishing message")
 
-		// Create message with specified size, fully filled
-		msgContent := fmt.Sprintf("Message-from-node-%d", *nodeID)
-		msg := make([]byte, *msgSize)
+	// Create message with specified size, fully filled
+	msgContent := fmt.Sprintf("Message-from-node-%d", *nodeID)
+	msg := make([]byte, *msgSize)
 
-		// Fill the entire message buffer
-		for j := 0; j < *msgSize; j++ {
-			if j < len(msgContent) {
-				msg[j] = msgContent[j]
-			} else {
-				// Fill remaining bytes with a pattern to use full message size
-				msg[j] = byte('A' + (j % 26))
-			}
-		}
-
-		err := topic.Publish(ctx, msg)
-		if err != nil {
-			log.Printf("Failed to publish message: %v", err)
+	// Fill the entire message buffer
+	for j := 0; j < *msgSize; j++ {
+		if j < len(msgContent) {
+			msg[j] = msgContent[j]
 		} else {
-			log.Printf("Published message: %s", msgContent)
+			// Fill remaining bytes with a pattern to use full message size
+			msg[j] = byte('A' + (j % 26))
 		}
+	}
+
+	err = topic.Publish(ctx, msg)
+	if err != nil {
+		log.Printf("Failed to publish message: %v", err)
+	} else {
+		log.Printf("Published message: %s", msgContent)
 	}
 
 	// Keep the process running for Shadow
