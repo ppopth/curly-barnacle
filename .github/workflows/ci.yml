@@ -1,0 +1,118 @@
+name: CI
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  test:
+    name: Test and Build
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        go-version: ['1.23', '1.24']
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: ${{ matrix.go-version }}
+
+    - name: Download dependencies
+      run: go mod download
+
+    - name: Build topology generator
+      run: |
+        cd topology/gen
+        go build -o topology-gen
+
+    - name: Build GossipSub simulation
+      run: |
+        cd gossipsub
+        go build -o gossipsub
+
+    - name: Check formatting
+      run: |
+        if [ "$(gofmt -l .)" != "" ]; then
+          echo "Code is not formatted. Please run 'go fmt ./...'"
+          gofmt -l .
+          exit 1
+        fi
+
+  shadow-simulation:
+    name: Shadow GossipSub Simulation
+    runs-on: ubuntu-latest
+    if: github.event_name == 'push' || github.event.pull_request.head.repo.full_name == github.repository
+
+    steps:
+    - name: Check out code
+      uses: actions/checkout@v4
+
+    - name: Set up Go
+      uses: actions/setup-go@v4
+      with:
+        go-version: '1.24'
+
+    - name: Set up Python
+      uses: actions/setup-python@v4
+      with:
+        python-version: '3.x'
+
+    - name: Install Python dependencies
+      run: pip3 install networkx pyyaml
+
+    - name: Set up Rust
+      uses: dtolnay/rust-toolchain@1.89.0
+
+    - name: Install Shadow simulator
+      run: |
+        # Install Shadow dependencies
+        sudo apt-get update
+        sudo apt-get install -y \
+          cmake \
+          findutils \
+          libclang-dev \
+          libc-dbg \
+          libglib2.0-0 \
+          libglib2.0-dev \
+          make \
+          netbase \
+          python3 \
+          python3-networkx \
+          xz-utils
+
+        # Build and install Shadow v3.2.0 from source
+        git clone --depth 1 --branch v3.2.0 https://github.com/shadow/shadow.git shadow-simulator
+        cd shadow-simulator
+        git checkout v3.2.0
+        ./setup build --clean
+        ./setup install
+        echo "$HOME/.local/bin" >> $GITHUB_PATH
+
+    - name: Download Go dependencies
+      run: go mod download
+
+    - name: Run Shadow simulation (random-regular, 10 nodes)
+      run: |
+        make run-sim \
+          TOPOLOGY_TYPE=random-regular \
+          NODE_COUNT=10 \
+          DEGREE=4 \
+          MSG_SIZE=256
+      timeout-minutes: 30
+
+    - name: Test simulation results
+      run: |
+        python3 test_results.py 10
+
+    - name: Upload Shadow logs on failure
+      if: failure()
+      uses: actions/upload-artifact@v4
+      with:
+        name: shadow-logs-10-nodes
+        path: shadow.data/

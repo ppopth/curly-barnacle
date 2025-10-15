@@ -1,0 +1,225 @@
+# CLAUDE.md
+
+This file provides guidance to Claude Code (claude.ai/code) when working with code in this repository.
+
+## Project Overview
+
+This is a GossipSub simulation framework for testing Ethereum attestation propagation using the Shadow discrete-event network simulator. The project simulates libp2p GossipSub networks with realistic network conditions and Ethereum consensus-specs parameters.
+
+## Architecture
+
+### Core Components
+
+- **topology/**: Network topology generation
+  - **topology.go**: Topology data structures and JSON serialization
+  - **generators.go**: Three topology generators (mesh, tree, random-regular)
+  - **gen/main.go**: CLI tool for generating topology files
+
+- **gossipsub/**: GossipSub simulation binary
+  - **main.go**: Simulation entry point using go-libp2p-pubsub
+  - Implements Ethereum consensus-specs GossipSub parameters
+  - Uses deterministic peer IDs for reproducibility
+  - Publishes one message per simulation (node 0 only)
+
+- **network_graph.py**: Shadow configuration generator
+  - Generates realistic network graphs with global latencies
+  - Distributes nodes across geographic locations
+  - Creates Shadow YAML configuration files
+
+- **test_results.py**: Test harness for simulation validation
+  - Parses Shadow logs to verify message delivery
+  - Checks that all nodes received the message
+  - Used in CI tests
+
+- **shadow.template.yaml**: Shadow configuration template
+
+## Development Commands
+
+### Make Commands (Primary Interface)
+```bash
+make help                # Show all available commands
+make all                 # Build, run simulation, and test (default)
+make build               # Build GossipSub binary
+make build-topology-gen  # Build topology generator
+make generate-topology   # Generate topology file
+make generate-config     # Generate Shadow configuration
+make run-sim             # Run complete Shadow simulation
+make test                # Test simulation results
+make clean               # Clean build artifacts and results
+```
+
+### Configuration Variables
+```bash
+# Topology settings
+NODE_COUNT=10            # Number of nodes (default: 10)
+TOPOLOGY_TYPE=random-regular  # mesh, tree, or random-regular (default: random-regular)
+DEGREE=4                 # Node degree for random-regular (default: 4)
+BRANCHING=2              # Branching factor for tree (default: 2)
+
+# Simulation settings
+MSG_SIZE=256             # Message size in bytes (default: 256)
+PROGRESS=false           # Show Shadow progress bar (default: false)
+LOG_LEVEL=info           # Log level (default: info)
+
+# Examples
+make run-sim NODE_COUNT=20 MSG_SIZE=512
+make run-sim TOPOLOGY_TYPE=mesh NODE_COUNT=10
+make run-sim TOPOLOGY_TYPE=tree NODE_COUNT=31 BRANCHING=2
+```
+
+### Direct Go Commands
+```bash
+# Build topology generator
+cd topology/gen && go build -o topology-gen
+
+# Generate topology
+./topology-gen -type random-regular -nodes 10 -degree 4 -output topology.json
+
+# Build GossipSub simulation
+cd gossipsub && go build -o gossipsub
+
+# Run with Shadow (requires shadow.yaml configuration)
+shadow shadow-gossipsub.yaml
+```
+
+## Simulation Workflow
+
+1. **Topology Generation**
+   - Makefile generates topology.json using topology-gen
+   - Three supported types: mesh, tree, random-regular
+   - Topology defines peer connectivity (not GossipSub mesh)
+
+2. **Shadow Configuration Generation**
+   - network_graph.py creates shadow-gossipsub.yaml and graph.gml
+   - Simulates realistic global network with latencies
+   - Node types: supernodes (1024 Mbps) and fullnodes (50 Mbps)
+   - Geographic distribution: Australia, Europe, Asia, Americas, Africa
+
+3. **GossipSub Simulation**
+   - Each node loads topology and creates libp2p host
+   - Deterministic peer IDs (seed-based key generation)
+   - All nodes start synchronized at 2000/01/01 00:02:00
+   - Node 0 publishes one message after network stabilization
+   - All nodes receive and log the message
+   - GossipSub manages mesh independently from topology connections
+
+4. **Result Validation**
+   - test_results.py parses Shadow logs
+   - Verifies all nodes received the message
+   - Reports pass/fail for each node
+
+## GossipSub Parameters
+
+The simulation uses Ethereum consensus-specs parameters:
+
+| Parameter | Value | Description |
+|-----------|-------|-------------|
+| D | 8 | Target mesh size |
+| Dlo | 6 | Lower bound on mesh size |
+| Dhi | 12 | Upper bound on mesh size |
+| Dlazy | 6 | Gossip target (lazy push) |
+| Heartbeat | 700ms | Heartbeat interval |
+| Fanout TTL | 60s | Time-to-live for fanout peers |
+| History Length | 6 | Message cache windows |
+| History Gossip | 3 | Windows to gossip about |
+
+*Source: [Ethereum consensus-specs](https://github.com/ethereum/consensus-specs/blob/master/specs/phase0/p2p-interface.md)*
+
+## Topology Types
+
+### Mesh (Full Connectivity)
+- Every node connects to every other node
+- N nodes → N(N-1)/2 edges
+- High connectivity, low diameter
+- Example: `make run-sim TOPOLOGY_TYPE=mesh NODE_COUNT=10`
+
+### Tree (Hierarchical)
+- Nodes organized in tree structure with branching factor
+- N nodes → N-1 edges
+- Low connectivity, high diameter
+- Example: `make run-sim TOPOLOGY_TYPE=tree NODE_COUNT=31 BRANCHING=2`
+
+### Random-Regular (Uniform Degree)
+- All nodes have same degree (number of connections)
+- Pseudo-random connections with deterministic seed
+- Balanced connectivity and diameter
+- Example: `make run-sim TOPOLOGY_TYPE=random-regular NODE_COUNT=20 DEGREE=4`
+
+## Key Implementation Details
+
+### Deterministic Peer IDs
+All peer IDs are deterministic based on node ID using a simple PRNG:
+```go
+func deterministicRandSource(seed int) io.Reader
+```
+This ensures reproducible simulations across runs.
+
+### Shadow Timing Synchronization
+- All nodes wait until 2000/01/01 00:02:00 before publishing
+- 3-second initialization period for all nodes
+- Network stabilization period for peer discovery
+- Synchronized start ensures consistent latency measurements
+
+### Topology vs GossipSub Mesh
+- **Topology connections**: Defined by topology.json, establishes TCP connections
+- **GossipSub mesh**: Managed by GossipSub protocol, subset of topology connections
+- GossipSub uses topology connections to build and maintain its mesh overlay
+
+### Single Message Per Simulation
+Each simulation publishes exactly one message (from node 0):
+- Simplifies testing and verification
+- Focus on network propagation behavior
+- Easy to validate: all nodes should receive exactly 1 message
+
+## CI/CD Testing
+
+The project includes GitHub Actions CI with:
+
+### Jobs
+1. **Test and Build** (Go 1.23, 1.24)
+   - Build all components
+   - Check code formatting
+
+2. **Shadow GossipSub Simulation**
+   - 10 nodes, random-regular topology, degree 4
+   - Validates 100% message delivery
+   - Uploads logs on failure
+
+### Running Locally
+```bash
+# Run the same test as CI
+make all
+```
+
+## Important Notes
+
+### Code Style
+- Follow Go conventions
+- Run `go fmt ./...` before committing
+- Keep comments clear and concise
+
+### Shadow Logs
+- Located in `shadow.data/hosts/node*/`
+- stdout: Empty (libp2p logs to stderr)
+- stderr: Application logs
+- shimlog: Shadow internal logs
+
+### Troubleshooting
+- **"Topology file is required"**: Makefile generates this automatically
+- **"cannot find binary path"**: Check gossipsub/gossipsub exists
+- **Shadow simulation hangs**: Check Shadow version (requires v3.2.0)
+- **All nodes didn't receive message**: Check Shadow logs for connection errors
+
+## Module Structure
+
+The project uses `github.com/ethp2p/attsim` with key dependencies:
+- go-libp2p v0.41.1
+- go-libp2p-pubsub v0.15.0
+- go-log/v2 v2.8.2
+
+## Related Projects
+
+- [eth-ec-broadcast](https://github.com/ethp2p/eth-ec-broadcast) - Parent project with erasure coding
+- [Shadow](https://shadow.github.io/) - Discrete-event network simulator
+- [libp2p](https://libp2p.io/) - P2P networking stack
+- [go-libp2p-pubsub](https://github.com/libp2p/go-libp2p-pubsub) - GossipSub implementation

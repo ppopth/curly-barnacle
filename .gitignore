@@ -1,0 +1,25 @@
+# Binaries
+*-sim
+gossipsub
+gossipsub/gossipsub
+topology-gen
+topology/gen/topology-gen
+
+# Shadow simulation outputs
+shadow.data/
+*.gml
+topology.json
+gossipsub/topology.json
+shadow-gossipsub.yaml
+
+# Go build artifacts
+*.out
+
+# Editor files
+*.swp
+*~
+.DS_Store
+
+# Coverage files
+coverage.out
+*.coverprofile
