@@ -11,6 +11,7 @@ shadow.data/
 topology.json
 gossipsub/topology.json
 shadow-gossipsub.yaml
+message_propagation.png
 
 # Go build artifacts
 *.out

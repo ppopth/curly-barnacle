@@ -1,10 +1,11 @@
 [project]
 name = "attsim"
 version = "0.1.0"
-description = "Add your description here"
+description = "GossipSub simulation framework for testing Ethereum attestation propagation"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
     "networkx>=3.5",
     "pyyaml>=6.0.3",
+    "matplotlib>=3.9.0",
 ]

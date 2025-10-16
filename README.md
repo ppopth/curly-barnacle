@@ -18,12 +18,15 @@ This repository provides tools to simulate GossipSub-based peer-to-peer networks
 
 - **Go 1.23+** - for building simulation binaries
 - **Shadow** - discrete-event network simulator ([installation guide](https://shadow.github.io/docs/guide/supported_platforms.html))
-- **Python 3.8+** - for configuration generation
-- **pip packages**: `networkx`, `pyyaml`
+- **Python 3.12+** - for configuration generation and visualization
+- **uv** - Python package manager ([installation guide](https://docs.astral.sh/uv/getting-started/installation/))
 
 ```bash
-# Install Python dependencies
-pip3 install networkx pyyaml
+# Install uv (if not already installed)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Python dependencies are automatically managed by uv via pyproject.toml
+# No manual installation needed - uv will handle dependencies when running scripts
 ```
 
 ### Verify Installation
@@ -35,14 +38,15 @@ shadow --version
 # Check Go is installed
 go version
 
-# Check Python dependencies
-python3 -c "import networkx, yaml"
+# Check uv is installed
+uv --version
 ```
 
 ## Quick Start
 
 ```bash
 # Run simulation with default parameters (random-regular topology, 10 nodes)
+# This runs the simulation, tests results, and generates a propagation plot
 make all
 
 # Or with custom parameters
@@ -82,7 +86,7 @@ make run-sim NODE_COUNT=20 MSG_SIZE=512
 # Different topologies
 make run-sim TOPOLOGY_TYPE=mesh NODE_COUNT=10
 make run-sim TOPOLOGY_TYPE=tree NODE_COUNT=31 BRANCHING=2
-make run-sim TOPOLOGY_TYPE=random-regular NODE_COUNT=20 DEGREE=4
+make run-sim TOPOLOGY_TYPE=random-regular NODE_COUNT=20 PEER_COUNT=4
 
 # With progress bar
 make run-sim PROGRESS=true
@@ -90,11 +94,13 @@ make run-sim PROGRESS=true
 
 ### Makefile Targets
 
-- `make all` - Complete workflow (build, generate topology, run simulation)
+- `make all` - Complete workflow (build, generate topology, run simulation, test, plot)
 - `make build` - Build the GossipSub binary
 - `make generate-topology` - Generate topology file
 - `make generate-config` - Generate Shadow configuration
 - `make run-sim` - Run complete simulation
+- `make test` - Test simulation results
+- `make plot` - Plot message propagation over time
 - `make clean` - Clean up artifacts and results
 - `make help` - Show help with all options
 
@@ -111,7 +117,7 @@ The Makefile supports three topology types:
 - `NODE_COUNT` - Number of nodes (default: 10)
 - `MSG_SIZE` - Message size in bytes (default: 256)
 - `TOPOLOGY_TYPE` - Topology type: mesh, tree, random-regular (default: random-regular)
-- `DEGREE` - Node degree for random-regular (default: 4)
+- `PEER_COUNT` - Peer count for random-regular (default: 4)
 - `BRANCHING` - Branching factor for tree (default: 2)
 - `PROGRESS` - Show Shadow progress bar (default: false)
 - `LOG_LEVEL` - Log level (default: info)
@@ -164,7 +170,7 @@ make run-sim NODE_COUNT=100
 # Test different topologies
 make run-sim TOPOLOGY_TYPE=mesh NODE_COUNT=10
 make run-sim TOPOLOGY_TYPE=tree NODE_COUNT=31
-make run-sim TOPOLOGY_TYPE=random-regular NODE_COUNT=20 DEGREE=6
+make run-sim TOPOLOGY_TYPE=random-regular NODE_COUNT=20 PEER_COUNT=6
 
 # Test different message sizes
 make run-sim MSG_SIZE=128
@@ -184,6 +190,9 @@ cat shadow.data/hosts/node1/gossipsub.*.stdout
 
 # Check for errors
 grep -i error shadow.data/hosts/*/gossipsub.*.stderr
+
+# Plot message propagation
+make plot
 ```
 
 ### Clean Up

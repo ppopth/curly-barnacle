@@ -1,0 +1,143 @@
+#!/usr/bin/env python3
+"""
+Plot message propagation over time.
+
+Plots the number of received messages by all nodes divided by the number of nodes
+as a function of time, showing how messages propagate through the network.
+"""
+
+import sys
+import os
+import re
+from datetime import datetime
+from typing import List, Tuple
+import matplotlib.pyplot as plt
+
+
+def parse_timestamp(timestamp_str: str) -> float:
+    """Convert Shadow timestamp to seconds from simulation start."""
+    # Format: 2000/01/01 00:02:00.000861
+    dt = datetime.strptime(timestamp_str, "%Y/%m/%d %H:%M:%S.%f")
+    # Shadow starts at 2000/01/01 00:00:00.000000
+    start = datetime(2000, 1, 1, 0, 0, 0)
+    delta = dt - start
+    return delta.total_seconds()
+
+
+def parse_shadow_logs(node_count: int) -> List[Tuple[float, int]]:
+    """
+    Parse Shadow logs to extract message reception times.
+
+    Returns:
+        List of (timestamp, cumulative_total) tuples
+    """
+    events = []  # List of (timestamp, node_id)
+
+    for node_id in range(node_count):
+        log_file = f"shadow.data/hosts/node{node_id}/gossipsub.1000.stderr"
+
+        if not os.path.exists(log_file):
+            print(f"Warning: Log file not found: {log_file}")
+            continue
+
+        with open(log_file, 'r') as f:
+            for line in f:
+                # Match: [gossipsub-node-X] YYYY/MM/DD HH:MM:SS.microseconds main.go:206: Received message N:
+                match = re.search(r'\[gossipsub-node-\d+\] (\d{4}/\d{2}/\d{2} \d{2}:\d{2}:\d{2}\.\d+) main\.go:\d+: Received message \d+:', line)
+                if match:
+                    timestamp_str = match.group(1)
+                    timestamp = parse_timestamp(timestamp_str)
+                    events.append((timestamp, node_id))
+
+    # Sort events by timestamp
+    events.sort(key=lambda x: x[0])
+
+    # Calculate cumulative totals
+    cumulative_data = []
+    total_count = 0
+
+    for timestamp, node_id in events:
+        total_count += 1
+        cumulative_data.append((timestamp, total_count))
+
+    return cumulative_data
+
+
+def plot_propagation(node_count: int):
+    """Plot message propagation over time."""
+    print(f"Parsing Shadow logs for {node_count} nodes...")
+
+    cumulative_data = parse_shadow_logs(node_count)
+
+    if not cumulative_data:
+        print("Error: No message reception events found in logs")
+        return
+
+    # Calculate metric: total_received / node_count
+    timestamps = [t for t, _ in cumulative_data]
+    avg_per_node = [count / node_count for _, count in cumulative_data]
+
+    # Make timestamps relative to publish time (2000/01/01 00:02:00 = 120 seconds)
+    publish_time = 120.0
+    timestamps = [(t - publish_time) * 1000 for t in timestamps]  # Convert to milliseconds
+
+    # Create plot
+    plt.figure(figsize=(10, 6))
+    plt.plot(timestamps, avg_per_node, linewidth=2)
+    plt.xlabel('Time (ms)', fontsize=12)
+    plt.ylabel('Average messages received per node', fontsize=12)
+    plt.title(f'Message Propagation Over Time ({node_count} nodes)', fontsize=14)
+    plt.grid(True, alpha=0.3)
+
+    # Add horizontal line at expected final value (N messages per node for N nodes)
+    plt.axhline(y=node_count, color='r', linestyle='--', alpha=0.5, label=f'Expected final: {node_count}')
+
+    plt.legend()
+    plt.tight_layout()
+
+    # Save plot
+    output_file = 'message_propagation.png'
+    plt.savefig(output_file, dpi=150)
+    print(f"\nPlot saved to: {output_file}")
+
+    # Print statistics
+    if cumulative_data:
+        start_time = timestamps[0]
+        end_time = timestamps[-1]
+        duration = end_time - start_time
+        final_avg = avg_per_node[-1]
+
+        print(f"\nPropagation Statistics:")
+        print(f"  Start time: {start_time:.3f}ms (relative to publish)")
+        print(f"  End time: {end_time:.3f}ms (relative to publish)")
+        print(f"  Duration: {duration:.3f}ms")
+        print(f"  Final average: {final_avg:.2f} messages/node")
+        print(f"  Expected: {node_count} messages/node")
+        print(f"  Total events: {len(cumulative_data)}")
+
+
+def main():
+    if len(sys.argv) != 2:
+        print("Usage: python3 plot_propagation.py <node-count>")
+        print("  node-count: Number of nodes in the simulation")
+        sys.exit(1)
+
+    try:
+        node_count = int(sys.argv[1])
+    except ValueError:
+        print("Error: node-count must be an integer")
+        sys.exit(1)
+
+    if node_count <= 0:
+        print("Error: node-count must be positive")
+        sys.exit(1)
+
+    if not os.path.exists("shadow.data"):
+        print("Error: shadow.data directory not found. Run simulation first with 'make run-sim'")
+        sys.exit(1)
+
+    plot_propagation(node_count)
+
+
+if __name__ == "__main__":
+    main()

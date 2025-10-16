@@ -31,20 +31,50 @@ This is a GossipSub simulation framework for testing Ethereum attestation propag
   - Checks that all nodes received the message
   - Used in CI tests
 
+- **plot_propagation.py**: Message propagation visualization
+  - Parses Shadow logs to extract message reception timestamps
+  - Plots average messages per node over time
+  - Generates message_propagation.png
+
 - **shadow.template.yaml**: Shadow configuration template
+
+- **pyproject.toml**: Python project configuration
+  - Defines Python dependencies (networkx, pyyaml, matplotlib)
+  - Managed by uv package manager
+  - Requires Python 3.12+
+
+## Development Commands
+
+### Python Environment
+
+The project uses `uv` for Python dependency management:
+
+```bash
+# Install uv (if not already installed)
+curl -LsSf https://astral.sh/uv/install.sh | sh
+
+# Dependencies are automatically managed when running Python scripts via uv
+# The Makefile uses "uv run" to execute Python scripts with proper dependencies
+```
+
+Python dependencies defined in `pyproject.toml`:
+- `networkx` - Graph generation and network topology
+- `pyyaml` - YAML configuration parsing
+- `matplotlib` - Message propagation visualization
 
 ## Development Commands
 
 ### Make Commands (Primary Interface)
 ```bash
 make help                # Show all available commands
-make all                 # Build, run simulation, and test (default)
+make all                 # Build, run simulation, test, and plot (default)
 make build               # Build GossipSub binary
 make build-topology-gen  # Build topology generator
 make generate-topology   # Generate topology file
 make generate-config     # Generate Shadow configuration
 make run-sim             # Run complete Shadow simulation
 make test                # Test simulation results
+make plot                # Plot message propagation over time
 make clean               # Clean build artifacts and results
 ```
 
@@ -53,7 +83,7 @@ make clean               # Clean build artifacts and results
 # Topology settings
 NODE_COUNT=10            # Number of nodes (default: 10)
 TOPOLOGY_TYPE=random-regular  # mesh, tree, or random-regular (default: random-regular)
-DEGREE=4                 # Node degree for random-regular (default: 4)
+PEER_COUNT=4             # Peer count for random-regular (default: 4)
 BRANCHING=2              # Branching factor for tree (default: 2)
 
 # Simulation settings
@@ -65,9 +95,12 @@ LOG_LEVEL=info           # Log level (default: info)
 make run-sim NODE_COUNT=20 MSG_SIZE=512
 make run-sim TOPOLOGY_TYPE=mesh NODE_COUNT=10
 make run-sim TOPOLOGY_TYPE=tree NODE_COUNT=31 BRANCHING=2
+make plot NODE_COUNT=10  # Generate propagation plot after simulation
 ```
 
-### Direct Go Commands
+### Direct Commands
+
+**Go commands:**
 ```bash
 # Build topology generator
 cd topology/gen && go build -o topology-gen
@@ -77,8 +110,23 @@ cd topology/gen && go build -o topology-gen
 
 # Build GossipSub simulation
 cd gossipsub && go build -o gossipsub
+```
 
-# Run with Shadow (requires shadow.yaml configuration)
+**Python commands (via uv):**
+```bash
+# Generate Shadow configuration
+uv run network_graph.py 10 256 topology.json
+
+# Test results
+uv run test_results.py 10
+
+# Plot message propagation
+uv run plot_propagation.py 10
+```
+
+**Shadow simulation:**
+```bash
+# Run Shadow simulator (requires shadow-gossipsub.yaml)
 shadow shadow-gossipsub.yaml
 ```
 
@@ -143,7 +191,7 @@ The simulation uses Ethereum consensus-specs parameters:
 - All nodes have same degree (number of connections)
 - Pseudo-random connections with deterministic seed
 - Balanced connectivity and diameter
-- Example: `make run-sim TOPOLOGY_TYPE=random-regular NODE_COUNT=20 DEGREE=4`
+- Example: `make run-sim TOPOLOGY_TYPE=random-regular NODE_COUNT=20 PEER_COUNT=4`
 
 ## Key Implementation Details
 

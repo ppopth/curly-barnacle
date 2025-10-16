@@ -97,18 +97,20 @@ jobs:
     - name: Download Go dependencies
       run: go mod download
 
-    - name: Run Shadow simulation (random-regular, 10 nodes)
+    - name: Run Shadow simulation, test, and plot
       run: |
-        make run-sim \
+        make all \
           TOPOLOGY_TYPE=random-regular \
           NODE_COUNT=10 \
-          DEGREE=4 \
+          PEER_COUNT=4 \
           MSG_SIZE=256
       timeout-minutes: 30
 
-    - name: Test simulation results
-      run: |
-        python3 test_results.py 10
+    - name: Upload propagation plot
+      uses: actions/upload-artifact@v4
+      with:
+        name: message-propagation-plot
+        path: message_propagation.png
 
     - name: Upload Shadow logs on failure
       if: failure()
