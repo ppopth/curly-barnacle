@@ -20,8 +20,7 @@ TOPOLOGY_FILE = topology.json
 check-deps:
 	@echo "Checking dependencies..."
 	@which shadow > /dev/null || (echo "Error: Shadow simulator not found. Install from https://shadow.github.io/" && exit 1)
-	@which python3 > /dev/null || (echo "Error: Python 3 not found" && exit 1)
-	@python3 -c "import networkx, yaml" 2>/dev/null || (echo "Error: Install required packages: pip3 install networkx pyyaml" && exit 1)
+	@which uv > /dev/null || (echo "Error: uv not found" && exit 1)
 	@echo "Dependencies OK"
 
 # Build the topology generator
@@ -48,7 +47,7 @@ build: check-deps
 # Generate network graph and Shadow configuration
 generate-config: generate-topology
 	@echo "Generating Shadow network configuration for $(NODE_COUNT) nodes..."
-	python3 network_graph.py $(NODE_COUNT) $(MSG_SIZE) $(TOPOLOGY_FILE)
+	uv run network_graph.py $(NODE_COUNT) $(MSG_SIZE) $(TOPOLOGY_FILE)
 	@test -f shadow-gossipsub.yaml && test -f graph.gml || (echo "Config generation failed" && exit 1)
 	@echo "Configuration generated"
 
@@ -62,7 +61,7 @@ run-sim: build generate-config
 # Test simulation results
 test:
 	@echo "Testing GossipSub simulation results..."
-	python3 test_results.py $(NODE_COUNT)
+	uv run test_results.py $(NODE_COUNT)
 
 # Clean build artifacts and simulation results
 clean:
