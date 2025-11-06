@@ -27,6 +27,7 @@ func main() {
 		msgSize      = flag.Int("msg-size", 32, "Size of the message in bytes")
 		topologyFile = flag.String("topology-file", "", "Path to topology JSON file (required)")
 		logLevel     = flag.String("log-level", "info", "Log level (debug, info, warn, error)")
+		enableTTE    = flag.Bool("enable-tte", false, "Enable TopicTableExtension")
 	)
 	flag.Parse()
 
@@ -104,15 +105,29 @@ func main() {
 	gossipsubParams.HistoryLength = 6                          // mcache_len: number of windows to retain full messages
 	gossipsubParams.HistoryGossip = 3                          // mcache_gossip: number of windows to gossip about
 
-	ps, err := pubsub.NewGossipSub(ctx, h,
+	topicName := "/eth2/ad532ceb/beacon_attestation_50/ssz_snappy"
+
+	// Build GossipSub options
+	opts := []pubsub.Option{
 		pubsub.WithGossipSubParams(gossipsubParams),
-	)
+	}
+
+	// Conditionally add TopicTableExtension
+	if *enableTTE {
+		log.Printf("TopicTableExtension enabled")
+		opts = append(opts, pubsub.WithTopicTableExtension(pubsub.TopicTableExtensionConfig{
+			TopicBundles: [][]string{[]string{topicName}},
+		}))
+	} else {
+		log.Printf("TopicTableExtension disabled")
+	}
+
+	ps, err := pubsub.NewGossipSub(ctx, h, opts...)
 	if err != nil {
 		log.Fatalf("Failed to create gossipsub: %v", err)
 	}
 
 	// Join topic
-	topicName := "gossipsub-sim"
 	topic, err := ps.Join(topicName)
 	if err != nil {
 		log.Fatalf("Failed to join topic: %v", err)

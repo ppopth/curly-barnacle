@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-# usage: python network_graph.py [node-count] [msg-size] [topology-file]
+# usage: python network_graph.py [node-count] [msg-size] [topology-file] [enable-tte]
 # Generates Shadow network configuration for GossipSub simulation
 from dataclasses import dataclass
 import random
@@ -121,15 +121,17 @@ edges = [
 ]
 
 if len(sys.argv) < 3:
-    print("Usage: python network_graph.py [node-count] [msg-size] [topology-file]")
+    print("Usage: python network_graph.py [node-count] [msg-size] [topology-file] [enable-tte]")
     print("  node-count: Number of nodes in the simulation")
     print("  msg-size: Size of the message in bytes")
     print("  topology-file: Path to topology JSON file (required)")
+    print("  enable-tte: Enable TopicTableExtension (true/false, optional, default: false)")
     sys.exit(1)
 
 node_count = int(sys.argv[1])
 msg_size = int(sys.argv[2])
 topology_file = sys.argv[3] if len(sys.argv) > 3 else ""
+enable_tte = sys.argv[4].lower() == "true" if len(sys.argv) > 4 else False
 
 if not topology_file:
     print("Error: Topology file is required")
@@ -182,6 +184,8 @@ for i in range(node_count):
 
     # Build args with topology file
     args = f"-node-id {i} -node-count {node_count} -msg-size {msg_size} -topology-file {topology_file}"
+    if enable_tte:
+        args += " -enable-tte"
 
     config["hosts"][f"node{i}"] = {
         "network_node_id": ids[f"{location.name}-{node_type.name}"],

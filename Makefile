@@ -10,6 +10,7 @@ PEER_COUNT ?= 4
 BRANCHING ?= 2
 PROGRESS ?= false
 LOG_LEVEL ?= info
+ENABLE_TTE ?= false
 
 # Paths
 TOPOLOGY_GEN_DIR = topology/gen
@@ -46,8 +47,8 @@ build: check-deps
 
 # Generate network graph and Shadow configuration
 generate-config: generate-topology
-	@echo "Generating Shadow network configuration for $(NODE_COUNT) nodes..."
-	uv run network_graph.py $(NODE_COUNT) $(MSG_SIZE) $(TOPOLOGY_FILE)
+	@echo "Generating Shadow network configuration for $(NODE_COUNT) nodes (TTE=$(ENABLE_TTE))..."
+	uv run network_graph.py $(NODE_COUNT) $(MSG_SIZE) $(TOPOLOGY_FILE) $(ENABLE_TTE)
 	@test -f shadow-gossipsub.yaml && test -f graph.gml || (echo "Config generation failed" && exit 1)
 	@echo "Configuration generated"
 
@@ -110,6 +111,7 @@ help:
 	@echo "  BRANCHING       - Branching factor for tree (default: $(BRANCHING))"
 	@echo "  PROGRESS        - Show Shadow progress bar (default: $(PROGRESS))"
 	@echo "  LOG_LEVEL       - Log level (default: $(LOG_LEVEL))"
+	@echo "  ENABLE_TTE      - Enable TopicTableExtension (default: $(ENABLE_TTE))"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make all                                           # Run simulation, test, and plot (random-regular)"
@@ -117,6 +119,7 @@ help:
 	@echo "  make run-sim TOPOLOGY_TYPE=mesh NODE_COUNT=10     # Mesh topology"
 	@echo "  make run-sim TOPOLOGY_TYPE=tree NODE_COUNT=31 BRANCHING=2  # Tree topology"
 	@echo "  make run-sim TOPOLOGY_TYPE=random-regular PEER_COUNT=6    # Random-regular with 6 peers"
+	@echo "  make run-sim ENABLE_TTE=true                      # Enable TopicTableExtension"
 	@echo "  make run-sim PROGRESS=true                        # Run with progress bar"
 	@echo "  make test                                          # Test existing simulation results"
 	@echo "  make plot NODE_COUNT=10                            # Plot message propagation"
