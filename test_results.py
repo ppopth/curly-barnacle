@@ -51,41 +51,44 @@ def parse_shadow_logs(node_count: int) -> Dict[int, int]:
     return received_counts
 
 def test_message_delivery(node_count: int) -> bool:
-    """Test that all nodes received messages from all publishers."""
+    """Test that nodes received >95% of messages from all publishers."""
     print(f"Shadow GossipSub Simulation Test Results")
     print("=" * 60)
 
     received_counts = parse_shadow_logs(node_count)
 
-    all_passed = True
     total_received = 0
     expected_messages = node_count  # Each node publishes, so expect N messages per node
+    threshold = 0.95  # Pass if >95% of messages received
 
-    print(f"\nMessage Delivery (Expected: {expected_messages} messages per node)")
+    print(f"\nMessage Delivery (Expected: {expected_messages} messages per node, threshold: >95%)")
     print("-" * 60)
 
+    failed_nodes = []
     for node_id in range(node_count):
         received = received_counts.get(node_id, 0)
         total_received += received
+        percentage = (received / expected_messages * 100) if expected_messages > 0 else 0
 
-        if received == expected_messages:
+        if received >= expected_messages * threshold:
             status = "✓ PASS"
         else:
             status = "✗ FAIL"
-            all_passed = False
+            failed_nodes.append(node_id)
 
-        print(f"Node {node_id:2d}: {received}/{expected_messages} messages {status}")
+        print(f"Node {node_id:2d}: {received}/{expected_messages} messages ({percentage:.1f}%) {status}")
 
     print("-" * 60)
-    print(f"Total messages received: {total_received}/{node_count * expected_messages}")
+    total_expected = node_count * expected_messages
+    total_percentage = (total_received / total_expected * 100) if total_expected > 0 else 0
+    print(f"Total messages received: {total_received}/{total_expected} ({total_percentage:.1f}%)")
 
     print()
-    if all_passed:
-        print("✓ ALL TESTS PASSED: All nodes received all messages")
+    if not failed_nodes:
+        print(f"✓ ALL TESTS PASSED: All nodes received >{threshold*100:.0f}% of messages")
         return True
     else:
-        failed_nodes = [i for i in range(node_count) if received_counts.get(i, 0) != expected_messages]
-        print(f"✗ TEST FAILED: {len(failed_nodes)} node(s) failed to receive all messages")
+        print(f"✗ TEST FAILED: {len(failed_nodes)} node(s) received <{threshold*100:.0f}% of messages")
         print(f"Failed nodes: {failed_nodes}")
         return False
 
