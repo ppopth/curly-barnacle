@@ -13,6 +13,7 @@ import argparse
 from datetime import datetime
 from typing import List, Tuple
 import matplotlib.pyplot as plt
+import yaml
 
 
 def parse_timestamp(timestamp_str: str) -> float:
@@ -64,11 +65,43 @@ def parse_shadow_logs(node_count: int) -> List[Tuple[float, int]]:
     return cumulative_data
 
 
+def extract_config_info() -> tuple:
+    """Extract message size and TTE status from Shadow configuration."""
+    config_file = "shadow-gossipsub.yaml"
+    if not os.path.exists(config_file):
+        return None, None
+
+    try:
+        with open(config_file, 'r') as f:
+            config = yaml.safe_load(f)
+
+        # Get first host's process args
+        for host_name, host_config in config.get('hosts', {}).items():
+            processes = host_config.get('processes', [])
+            if processes:
+                args = processes[0].get('args', '')
+                # Parse -msg-size from args
+                msg_size = None
+                match = re.search(r'-msg-size\s+(\d+)', args)
+                if match:
+                    msg_size = int(match.group(1))
+
+                # Check for -enable-tte flag
+                enable_tte = '-enable-tte' in args
+
+                return msg_size, enable_tte
+    except Exception as e:
+        print(f"Warning: Could not extract config info: {e}")
+
+    return None, None
+
+
 def plot_propagation(node_count: int, output_file: str = 'message_propagation.png'):
     """Plot message propagation over time."""
     print(f"Parsing Shadow logs for {node_count} nodes...")
 
     cumulative_data = parse_shadow_logs(node_count)
+    msg_size, enable_tte = extract_config_info()
 
     if not cumulative_data:
         print("Error: No message reception events found in logs")
@@ -87,7 +120,15 @@ def plot_propagation(node_count: int, output_file: str = 'message_propagation.pn
     plt.plot(timestamps, avg_per_node, linewidth=2)
     plt.xlabel('Time (ms)', fontsize=12)
     plt.ylabel('Average messages received per node', fontsize=12)
-    plt.title(f'Message Propagation Over Time ({node_count} nodes)', fontsize=14)
+
+    # Build title with message size and TTE status
+    title = f'Message Propagation Over Time ({node_count} nodes'
+    if msg_size is not None:
+        title += f', {msg_size}B'
+    if enable_tte is not None:
+        title += f', TTE={"ON" if enable_tte else "OFF"}'
+    title += ')'
+    plt.title(title, fontsize=14)
     plt.grid(True, alpha=0.3)
 
     # Add horizontal line at expected final value (N messages per node for N nodes)
@@ -108,6 +149,10 @@ def plot_propagation(node_count: int, output_file: str = 'message_propagation.pn
         final_avg = avg_per_node[-1]
 
         print(f"\nPropagation Statistics:")
+        if msg_size is not None:
+            print(f"  Message size: {msg_size} bytes")
+        if enable_tte is not None:
+            print(f"  TopicTableExtension: {'Enabled' if enable_tte else 'Disabled'}")
         print(f"  Start time: {start_time:.3f}ms (relative to publish)")
         print(f"  End time: {end_time:.3f}ms (relative to publish)")
         print(f"  Duration: {duration:.3f}ms")
