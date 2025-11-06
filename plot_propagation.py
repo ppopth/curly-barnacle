@@ -96,7 +96,7 @@ def extract_config_info() -> tuple:
     return None, None
 
 
-def plot_propagation(node_count: int, output_file: str = 'message_propagation.png'):
+def plot_propagation(node_count: int, output_file: str = 'message_propagation.png', max_x: float = None):
     """Plot message propagation over time."""
     print(f"Parsing Shadow logs for {node_count} nodes...")
 
@@ -134,6 +134,12 @@ def plot_propagation(node_count: int, output_file: str = 'message_propagation.pn
     # Add horizontal line at expected final value (N messages per node for N nodes)
     plt.axhline(y=node_count, color='r', linestyle='--', alpha=0.5, label=f'Expected final: {node_count}')
 
+    # Set x-axis limits: always start at 0, optionally set max
+    if max_x is not None:
+        plt.xlim(left=0, right=max_x)
+    else:
+        plt.xlim(left=0)
+
     plt.legend()
     plt.tight_layout()
 
@@ -170,15 +176,19 @@ Examples:
   python3 plot_propagation.py 10
   python3 plot_propagation.py 20 -o propagation_20nodes.png
   python3 plot_propagation.py 10 --output results/test1.png
+  python3 plot_propagation.py 10 --max-x 5000
         """
     )
-    
-    parser.add_argument('node_count', type=int, 
+
+    parser.add_argument('node_count', type=int,
                         help='Number of nodes in the simulation')
-    parser.add_argument('-o', '--output', type=str, 
+    parser.add_argument('-o', '--output', type=str,
                         default='message_propagation.png',
                         help='Output file path for the plot (default: message_propagation.png)')
-    
+    parser.add_argument('--max-x', type=float,
+                        default=None,
+                        help='Maximum x-axis value in milliseconds (default: auto)')
+
     args = parser.parse_args()
 
     if args.node_count <= 0:
@@ -188,7 +198,7 @@ Examples:
         print("Error: shadow.data directory not found. Run simulation first with 'make run-sim'")
         sys.exit(1)
 
-    plot_propagation(args.node_count, args.output)
+    plot_propagation(args.node_count, args.output, args.max_x)
 
 
 if __name__ == "__main__":

@@ -11,6 +11,7 @@ BRANCHING ?= 2
 PROGRESS ?= false
 LOG_LEVEL ?= info
 ENABLE_TTE ?= false
+MAX_X ?=
 
 # Paths
 TOPOLOGY_GEN_DIR = topology/gen
@@ -67,7 +68,11 @@ test:
 # Plot message propagation
 plot:
 	@echo "Plotting message propagation..."
-	uv run plot_propagation.py $(NODE_COUNT)
+	@if [ -n "$(MAX_X)" ]; then \
+		uv run plot_propagation.py $(NODE_COUNT) --max-x $(MAX_X); \
+	else \
+		uv run plot_propagation.py $(NODE_COUNT); \
+	fi
 	@test -f message_propagation.png && echo "Plot generated: message_propagation.png" || echo "Plot generation failed"
 
 # Clean build artifacts and simulation results
@@ -112,6 +117,7 @@ help:
 	@echo "  PROGRESS        - Show Shadow progress bar (default: $(PROGRESS))"
 	@echo "  LOG_LEVEL       - Log level (default: $(LOG_LEVEL))"
 	@echo "  ENABLE_TTE      - Enable TopicTableExtension (default: $(ENABLE_TTE))"
+	@echo "  MAX_X           - Maximum x-axis value in ms for plot (default: auto)"
 	@echo ""
 	@echo "Examples:"
 	@echo "  make all                                           # Run simulation, test, and plot (random-regular)"
@@ -123,3 +129,4 @@ help:
 	@echo "  make run-sim PROGRESS=true                        # Run with progress bar"
 	@echo "  make test                                          # Test existing simulation results"
 	@echo "  make plot NODE_COUNT=10                            # Plot message propagation"
+	@echo "  make plot NODE_COUNT=10 MAX_X=5000                 # Plot with x-axis max at 5000ms"
